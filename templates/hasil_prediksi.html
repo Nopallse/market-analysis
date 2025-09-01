@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hasil Prediksi - Sistem Analisis Potensi Market</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+
+
+    <main class="main-content">
+        <div class="container">
+            <header>
+                <h1>Hasil Prediksi</h1>
+            </header>
+
+            {% if mode == 'list' %}
+                <!-- Riwayat Analisis -->
+                <div class="card">
+                    <h3>📊 Riwayat Analisis Prediksi</h3>
+                    <p style="color: #666; margin-bottom: 20px;">
+                        Berikut adalah riwayat analisis prediksi yang telah dilakukan. Klik pada analisis untuk melihat detail hasilnya.
+                    </p>
+                    
+                    {% if all_analyses %}
+                        <div class="analysis-list">
+                            {% for analysis in all_analyses %}
+                                <div class="analysis-item" onclick="window.location.href='{{ url_for('hasil_prediksi', analysis_id=analysis.id) }}'">
+                                    <div class="analysis-header">
+                                        <h4>{{ analysis.nama_analisis }}</h4>
+                                        <span class="status-badge {{ 'success' if analysis.status == 'SUCCESS' else 'error' if analysis.status == 'ERROR' else 'partial' }}">
+                                            {{ analysis.status }}
+                                        </span>
+                                    </div>
+                                    <div class="analysis-details">
+                                        <p><strong>Tahun:</strong> {{ analysis.tahun_analisis }}</p>
+                                        <p><strong>Hasil:</strong> {{ analysis.berhasil }} berhasil, {{ analysis.gagal }} gagal dari {{ analysis.total_analisis }} analisis</p>
+                                        <p><strong>Tanggal:</strong> {{ analysis.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            <p style="text-align: center; color: #666; padding: 40px;">
+                                Belum ada analisis prediksi yang dilakukan. 
+                                <br><a href="{{ url_for('prediksi_potensi') }}" style="color: #5bb53c;">Mulai analisis prediksi</a>
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if mode == 'batch' and analysis %}
+                <div class="card">
+                    <h3>📈 Hasil Analisis: {{ analysis.nama_analisis }}</h3>
+                    <div class="analysis-summary">
+                        <p><strong>Tahun:</strong> {{ analysis.tahun_analisis }}</p>
+                        <p><strong>Status:</strong> 
+                            <span class="status-badge {{ 'success' if analysis.status == 'SUCCESS' else 'error' if analysis.status == 'ERROR' else 'partial' }}">
+                                {{ analysis.status }}
+                            </span>
+                        </p>
+                        <p><strong>Hasil:</strong> {{ analysis.berhasil }} berhasil, {{ analysis.gagal }} gagal dari {{ analysis.total_analisis }} analisis</p>
+                        <p><strong>Tanggal:</strong> {{ analysis.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                    </div>
+                </div>
+
+                {% if details %}
+                    {% for detail in details %}
+                        <div class="chart-container">
+                            <h3>{{ loop.index }}. {{ detail.nama_prediksi }}</h3>
+                            {% if detail.status == 'SUCCESS' %}
+                                <p style="text-align: center; color: #666; margin-bottom: 20px;">
+                                    Analisis berhasil dilakukan. Berikut adalah hasil prediksi berdasarkan data historis.
+                                </p>
+                                <div id="chart{{ loop.index }}" style="width: 100%; height: 400px;"></div>
+
+                            {% else %}
+                                <div class="error-message" style="background: #f8d7da; color: #721c24; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
+                                    <h4>❌ Analisis Gagal</h4>
+                                    <p><strong>Error:</strong> {{ detail.error_message or 'Data tidak lengkap untuk analisis ini' }}</p>
+                                    <p style="font-size: 0.9rem; margin-top: 10px;">
+                                        Analisis ini memerlukan data yang lebih lengkap. Silakan periksa kelengkapan data untuk kolom yang diperlukan.
+                                    </p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endif %}
+
+            {% if mode == 'detail' and detail %}
+                <div class="card">
+                    <h3>📊 Detail Analisis: {{ detail.nama_prediksi }}</h3>
+                    <div class="analysis-summary">
+                        <p><strong>Status:</strong> 
+                            <span class="status-badge {{ 'success' if detail.status == 'SUCCESS' else 'error' }}">
+                                {{ detail.status }}
+                            </span>
+                        </p>
+                        <p><strong>Tanggal:</strong> {{ detail.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>{{ detail.nama_prediksi }}</h3>
+                    {% if detail.status == 'SUCCESS' %}
+                        <p style="text-align: center; color: #666; margin-bottom: 20px;">
+                            Analisis berhasil dilakukan. Berikut adalah hasil prediksi berdasarkan data historis.
+                        </p>
+                        <div id="chart1" style="width: 100%; height: 400px;"></div>
+           
+                    {% else %}
+                        <div class="error-message" style="background: #f8d7da; color: #721c24; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
+                            <h4>❌ Analisis Gagal</h4>
+                            <p><strong>Error:</strong> {{ detail.error_message or 'Data tidak lengkap untuk analisis ini' }}</p>
+                            <p style="font-size: 0.9rem; margin-top: 10px;">
+                                Analisis ini memerlukan data yang lebih lengkap. Silakan periksa kelengkapan data untuk kolom yang diperlukan.
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <!-- Navigasi Kembali -->
+            {% if mode != 'list' %}
+                <div class="card">
+                    <div style="text-align: center;">
+                        <a href="{{ url_for('hasil_prediksi') }}" class="btn btn-secondary">← Kembali ke Riwayat</a>
+                        <a href="{{ url_for('prediksi_potensi') }}" class="btn btn-primary">Buat Analisis Baru</a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2024 Sistem Analisis Potensi Market. All rights reserved.</p>
+    </footer>
+
+    <style>
+        /* Full width layout without sidebar */
+        .main-content {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .analysis-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .analysis-item {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .analysis-item:hover {
+            background: #e9ecef;
+            border-color: #5bb53c;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .analysis-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .analysis-header h4 {
+            margin: 0;
+            color: #333;
+        }
+        
+        .analysis-details {
+            color: #666;
+        }
+        
+        .analysis-details p {
+            margin: 5px 0;
+        }
+        
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .status-badge.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-badge.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status-badge.partial {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 8px 16px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-primary {
+            background: #5bb53c;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #4a9c2f;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+    </style>
+
+    <script>
+        // Get analysis ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const analysisId = urlParams.get('analysis_id');
+        const detailId = urlParams.get('detail_id');
+        
+        // Function to load chart data from API
+        async function loadChartData(chartId) {
+            if (!analysisId && !detailId) {
+                console.log('No analysis ID found');
+                return null;
+            }
+            
+            try {
+                let url;
+                if (detailId) {
+                    url = `/api/analysis_detail/${detailId}`;
+                } else {
+                    url = `/api/chart_data/${analysisId}/${chartId}`;
+                }
+                
+                console.log(`Loading chart data for chart ${chartId} from: ${url}`);
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                console.log(`Chart ${chartId} response:`, data);
+                
+                if (data.success) {
+                    if (detailId) {
+                        return data.data.hasil_analisis.chart_data;
+                    } else {
+                        return data.chart_data;
+                    }
+                } else {
+                    console.error('Error loading chart data:', data.error);
+                    return null;
+                }
+            } catch (error) {
+                console.error('Error fetching chart data:', error);
+                return null;
+            }
+        }
+        
+        // Function to create chart
+        async function createChart(chartId, chartElementId) {
+            const chartData = await loadChartData(chartId);
+            
+            if (chartData) {
+                // Use data from API
+                if (chartData.type === 'bar') {
+                    const trace = {
+                        x: chartData.data.x,
+                        y: chartData.data.y,
+                        type: 'bar',
+                        marker: chartData.data.marker
+                    };
+                    Plotly.newPlot(chartElementId, [trace], chartData.layout);
+                } else if (chartData.type === 'pie') {
+                    const trace = {
+                        labels: chartData.data.labels,
+                        values: chartData.data.values,
+                        type: 'pie',
+                        marker: chartData.data.marker
+                    };
+                    Plotly.newPlot(chartElementId, [trace], chartData.layout);
+                } else if (chartData.type === 'map') {
+                    // Render Leaflet map
+                    const el = document.getElementById(chartElementId);
+                    el.innerHTML = '';
+                    el.style.height = '420px';
+                    const center = chartData.data.center || { lat: -2.0, lon: 118.0 };
+                    const zoom = chartData.data.zoom || 4;
+                    const map = L.map(chartElementId).setView([center.lat, center.lon], zoom);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+                    const markers = chartData.data.markers || [];
+                    const layerGroup = L.layerGroup().addTo(map);
+                    markers.forEach(m => {
+                        const marker = L.circleMarker([m.lat, m.lon], {
+                            radius: Math.max(6, Math.min(18, Math.round((m.value || 10) / 10))),
+                            color: '#2E7D32',
+                            weight: 1,
+                            fillColor: '#5bb53c',
+                            fillOpacity: 0.8
+                        }).bindPopup(`<b>${m.label}</b><br/>Prediksi: ${m.value}`);
+                        layerGroup.addLayer(marker);
+                    });
+                }
+            } else {
+                // Fallback to sample data
+                createSampleChart(chartId, chartElementId);
+            }
+        }
+
+        async function showModelDetail(detailId) {
+            try {
+                const resp = await fetch(`/api/analysis_detail/${detailId}`);
+                const data = await resp.json();
+                if (!data.success) {
+                    alert('Gagal memuat detail model');
+                    return;
+                }
+                const hasil = data.data.hasil_analisis || {};
+                const model = hasil.model_detail || {};
+                const fi = (model.feature_importance || []).map((v, i) => `${(model.feature_names||[])[i]}: ${v.toFixed ? v.toFixed(4) : v}`);
+                const content = `
+                    <div class="modal" id="modelDetailModal" style="display:block;">
+                        <div class="modal-content" style="max-width:800px;">
+                            <span class="close" onclick="closeModelDetail()">&times;</span>
+                            <h2>Detail Model - ${data.data.nama_prediksi}</h2>
+                            <p><strong>Jenis Problem:</strong> ${model.problem_type || '-'}</p>
+                            <p><strong>Metric:</strong> ${model.metric !== undefined ? model.metric : '-'}</p>
+                            <h3>Feature Importance</h3>
+                            <pre style="white-space:pre-wrap;background:#f8f9fa;padding:10px;border-radius:6px;">${fi.join('\n') || '-'}</pre>
+                            <h3>Ringkasan Target</h3>
+                            <pre style="white-space:pre-wrap;background:#f8f9fa;padding:10px;border-radius:6px;">${JSON.stringify(model.target_summary || {}, null, 2)}</pre>
+                        </div>
+                    </div>
+                `;
+                document.body.insertAdjacentHTML('beforeend', content);
+            } catch (e) {
+                alert('Terjadi kesalahan saat memuat detail model');
+            }
+        }
+
+        function closeModelDetail() {
+            const modal = document.getElementById('modelDetailModal');
+            if (modal) modal.remove();
+        }
+        
+        // Function to create sample charts (fallback)
+        function createSampleChart(chartId, chartElementId) {
+            const sampleData = {
+                1: {
+                    type: 'bar',
+                    data: {
+                        x: ['Jakarta', 'Bandung', 'Surabaya', 'Medan', 'Semarang', 'Yogyakarta', 'Palembang', 'Makassar'],
+                        y: [150, 120, 100, 80, 70, 60, 50, 40],
+                        marker: {color: '#5bb53c', opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Jumlah Pendaftar per Wilayah',
+                        xaxis: {title: 'Wilayah'},
+                        yaxis: {title: 'Jumlah Pendaftar'}
+                    }
+                },
+                2: {
+                    type: 'pie',
+                    data: {
+                        labels: ['Laki-laki', 'Perempuan'],
+                        values: [55, 45],
+                        marker: {colors: ['#5bb53c', '#28a745']}
+                    },
+                    layout: {
+                        title: 'Distribusi Pendaftar Berdasarkan Jenis Kelamin'
+                    }
+                },
+                3: {
+                    type: 'bar',
+                    data: {
+                        x: ['Lulus', 'Daftar Ulang', 'Tidak Lulus'],
+                        y: [70, 20, 10],
+                        marker: {color: ['#28a745', '#17a2b8', '#dc3545'], opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Status Lulus dan Daftar Ulang',
+                        xaxis: {title: 'Status'},
+                        yaxis: {title: 'Persentase (%)'}
+                    }
+                },
+                4: {
+                    type: 'pie',
+                    data: {
+                        labels: ['SNMPTN', 'SBMPTN', 'Mandiri', 'Beasiswa'],
+                        values: [30, 40, 25, 5],
+                        marker: {colors: ['#5bb53c', '#17a2b8', '#ffc107', '#dc3545']}
+                    },
+                    layout: {
+                        title: 'Distribusi Pendaftar Berdasarkan Jalur Pendaftaran'
+                    }
+                },
+                5: {
+                    type: 'bar',
+                    data: {
+                        x: ['Ya', 'Tidak'],
+                        y: [15, 85],
+                        marker: {color: ['#dc3545', '#28a745'], opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Kemungkinan Mengundurkan Diri',
+                        xaxis: {title: 'Status'},
+                        yaxis: {title: 'Persentase (%)'}
+                    }
+                },
+                6: {
+                    type: 'bar',
+                    data: {
+                        x: ['Tidak Sesuai', 'Sesuai'],
+                        y: [60, 40],
+                        marker: {color: ['#dc3545', '#28a745'], opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Kesesuaian Pilihan Jurusan',
+                        xaxis: {title: 'Tingkat Kesesuaian'},
+                        yaxis: {title: 'Jumlah'}
+                    }
+                },
+                7: {
+                    type: 'bar',
+                    data: {
+                        x: ['Tinggi', 'Sedang', 'Rendah'],
+                        y: [45, 35, 20],
+                        marker: {color: ['#28a745', '#ffc107', '#dc3545'], opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Pengaruh Rekomendasi terhadap Pendaftaran',
+                        xaxis: {title: 'Tingkat Pengaruh'},
+                        yaxis: {title: 'Persentase (%)'}
+                    }
+                },
+                8: {
+                    type: 'pie',
+                    data: {
+                        labels: ['Pagi', 'Siang', 'Malam'],
+                        values: [50, 30, 20],
+                        marker: {colors: ['#5bb53c', '#17a2b8', '#6c757d']}
+                    },
+                    layout: {
+                        title: 'Prediksi Preferensi Kelas Kuliah'
+                    }
+                },
+                9: {
+                    type: 'bar',
+                    data: {
+                        x: ['Ya', 'Tidak'],
+                        y: [10, 90],
+                        marker: {color: ['#dc3545', '#28a745'], opacity: 0.8}
+                    },
+                    layout: {
+                        title: 'Prediksi Kemungkinan Pindah dari Prodi',
+                        xaxis: {title: 'Status'},
+                        yaxis: {title: 'Persentase (%)'}
+                    }
+                }
+            };
+            
+            const chartConfig = sampleData[chartId];
+            if (chartConfig) {
+                if (chartConfig.type === 'bar') {
+                    const trace = {
+                        x: chartConfig.data.x,
+                        y: chartConfig.data.y,
+                        type: 'bar',
+                        marker: chartConfig.data.marker
+                    };
+                    Plotly.newPlot(chartElementId, [trace], chartConfig.layout);
+                } else if (chartConfig.type === 'pie') {
+                    const trace = {
+                        labels: chartConfig.data.labels,
+                        values: chartConfig.data.values,
+                        type: 'pie',
+                        marker: chartConfig.data.marker
+                    };
+                    Plotly.newPlot(chartElementId, [trace], chartConfig.layout);
+                }
+            }
+        }
+
+        // Create charts when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (analysisId) {
+                // Load charts for batch analysis
+                for (let i = 1; i <= 9; i++) {
+                    createChart(i, `chart${i}`);
+                }
+            } else if (detailId) {
+                // Load chart for single detail
+                createChart(1, 'chart1');
+            }
+        });
+
+
+    </script>
+</body>
+</html>

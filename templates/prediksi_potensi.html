@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prediksi Potensi - Sistem Analisis Potensi Market</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <input type="checkbox" id="sidebar-toggle" checked>
+    
+    <nav class="sidebar">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('prediksi_potensi') }}" class="active">Prediksi Potensi</a>
+        <a href="{{ url_for('data_calon_mahasiswa') }}">Data Mahasiswa</a>
+        <a href="{{ url_for('laporan_dan_statistik') }}">Laporan & Statistik</a>
+        <a href="{{ url_for('logout') }}" class="logout">Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <header>
+                <label for="sidebar-toggle" class="hamburger">
+                    <svg viewBox="0 0 32 32">
+                        <path class="line line-top-bottom" d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"></path>
+                        <path class="line" d="M7 16 27 16"></path>
+                    </svg>
+                </label>
+                <h1>Prediksi Potensi</h1>
+            </header>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages" style="margin-bottom: 20px;">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'success' if category == 'success' else 'error' }}" 
+                                 style="padding: 12px 20px; margin-bottom: 10px; border-radius: 8px; font-weight: 500;">
+                                {% if category == 'success' %}
+                                    ✅ {{ message }}
+                                {% else %}
+                                    ❌ {{ message }}
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <div class="analysis-form">
+                <h3>Pilih Tahun untuk Analisis</h3>
+                <p style="color: #666; margin-bottom: 20px;">
+                    Pilih tahun yang ingin dianalisis. Sistem akan otomatis menjalankan semua jenis analisis yang tersedia dan menampilkan status kelengkapan data untuk masing-masing analisis.
+                </p>
+                
+                <form id="analysisForm">
+                    <div class="form-group">
+                        <label for="analysisName">Nama Analisis:</label>
+                        <input type="text" id="analysisName" name="analysisName" 
+                               placeholder="Contoh: Analisis Potensi Pendaftaran 2025" required>
+                        <small class="form-text text-muted">
+                            Berikan nama yang deskriptif untuk analisis ini.
+                        </small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="analysisYear">Tahun Analisis:</label>
+                        <select name="analysisYear" id="analysisYear" required>
+                            <option value="">Pilih Tahun</option>
+                            {% for year in years %}
+                            <option value="{{ year }}">{{ year }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Status Kelengkapan Data Analisis:</label>
+                        <div id="dataStatus" style="display: none;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin-top: 10px;">
+                                <div id="status1" class="analysis-status-card">
+                                    <h4>1. Prediksi Potensi Pendaftaran Berdasarkan Wilayah</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Memprediksi daerah dengan potensi pendaftaran tinggi berdasarkan data geografis
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status2" class="analysis-status-card">
+                                    <h4>2. Prediksi Jumlah Pendaftar Berdasarkan Jenis Kelamin</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Menganalisis tren pendaftaran berdasarkan jenis kelamin dan jurusan
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status3" class="analysis-status-card">
+                                    <h4>3. Prediksi Lulus dan Daftar U3lang</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Memprediksi kemungkinan lulus dan melanjutkan ke tahap daftar ulang
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status4" class="analysis-status-card">
+                                    <h4>4. Prediksi Calon Mahasiswa Berdasarkan Jalur Pendaftaran</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Menganalisis efektivitas berbagai jalur pendaftaran
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status5" class="analysis-status-card">
+                                    <h4>5. Prediksi Mengundurkan Diri</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Memprediksi kemungkinan mahasiswa mengundurkan diri
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status6" class="analysis-status-card">
+                                    <h4>6. Prediksi Kesesuaian Pilihan Jurusan</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Menganalisis relevansi pilihan jurusan dengan latar belakang pendidikan
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status7" class="analysis-status-card">
+                                    <h4>7. Prediksi Pengaruh Rekomendasi</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Menganalisis efektivitas sistem rekomendasi terhadap pendaftaran
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status8" class="analysis-status-card">
+                                    <h4>8. Prediksi Keputusan Mengikuti Kelas Kuliah</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Memprediksi preferensi kelas kuliah berdasarkan jalur dan data pribadi
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                                
+                                <div id="status9" class="analysis-status-card">
+                                    <h4>9. Prediksi Kemungkinan Pindah dari Prodi</h4>
+                                    <p style="font-size: 0.9rem; color: #666; margin: 5px 0;">
+                                        Memprediksi kemungkinan mahasiswa pindah program studi
+                                    </p>
+                                    <div class="status-indicator">
+                                        <span class="status-text">Memeriksa data...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn">
+                        Jalankan Semua Analisis
+                    </button>
+                </form>
+                
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Sedang menjalankan analisis...</p>
+                </div>
+            </div>
+
+            <div class="history-section">
+                <h3>Riwayat Analisis {% if total > 0 %}<span style="font-size: 0.8rem; color: #666; font-weight: normal;">({{ total }} total)</span>{% endif %}</h3>
+                
+                <!-- Search form -->
+                <form method="get" action="{{ url_for('prediksi_potensi') }}" style="margin-bottom: 20px;">
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <input type="text" name="search" value="{{ search }}" placeholder="Cari berdasarkan nama analisis atau status..." 
+                               style="flex: 1; min-width: 250px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px;">
+                        <button type="submit" class="btn" style="padding: 8px 16px;">🔍 Cari</button>
+                        {% if search %}
+                            <a href="{{ url_for('prediksi_potensi') }}" class="btn btn-secondary" style="padding: 8px 16px;">❌ Clear</a>
+                        {% endif %}
+                    </div>
+                </form>
+                
+                {% if history %}
+                    <p style="color: #666; margin-bottom: 15px;">
+                        {% if search %}
+                            🔍 Menampilkan {{ history|length }} hasil pencarian dari {{ total }} analisis yang cocok dengan "{{ search }}"
+                        {% else %}
+                            Menampilkan {{ history|length }} analisis dari total {{ total }} analisis
+                        {% endif %}
+                    </p>
+                    
+                    {% for item in history %}
+                    <div class="history-item">
+                        <div class="history-header">
+                            <h4>{{ item.nama_analisis }}</h4>
+                            <div class="history-stats">
+                                <span class="stat-badge success">{{ item.berhasil }} Berhasil</span>
+                                <span class="stat-badge error">{{ item.gagal }} Gagal</span>
+                                <span class="stat-badge total">{{ item.total_analisis }} Total</span>
+                            </div>
+                        </div>
+                        <div class="history-info">
+                            <p><strong>Tahun Analisis:</strong> {{ item.tahun_analisis }}</p>
+                            <p><strong>Status:</strong> 
+                                <span class="status-badge {{ 'success' if item.status == 'SUCCESS' else 'error' if item.status == 'ERROR' else 'partial' }}">
+                                    {{ item.status }}
+                                </span>
+                            </p>
+                            <p><strong>Tanggal:</strong> {{ item.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+                        </div>
+                        <div class="history-actions">
+                            {% if item.berhasil > 0 %}
+                            <button class="btn btn-success" onclick="viewResults('{{ item.id }}')">
+                                Lihat Hasil
+                            </button>
+                            {% endif %}
+                            <button class="btn btn-danger" onclick="deleteAnalysis('{{ item.id }}', '{{ item.nama_analisis }}')">
+                                🗑️ Hapus
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    
+                    <!-- Pagination -->
+                    <div class="pagination" style="display:flex;justify-content:center;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;">
+                        {% if has_prev %}
+                            <a class="btn" href="{{ url_for('prediksi_potensi', page=page-1, per_page=per_page, search=search) }}">&laquo; Prev</a>
+                        {% else %}
+                            <span class="btn" style="opacity:.5;pointer-events:none;">&laquo; Prev</span>
+                        {% endif %}
+
+                        <span style="color:#666;">Halaman {{ page }} dari {{ total_pages }} (Total {{ total }})</span>
+
+                        {% if has_next %}
+                            <a class="btn" href="{{ url_for('prediksi_potensi', page=page+1, per_page=per_page, search=search) }}">Next &raquo;</a>
+                        {% else %}
+                            <span class="btn" style="opacity:.5;pointer-events:none;">Next &raquo;</span>
+                        {% endif %}
+
+                        <form method="get" action="{{ url_for('prediksi_potensi') }}" style="display:inline-flex;gap:8px;align-items:center;margin-left:12px;">
+                            <input type="hidden" name="search" value="{{ search }}">
+                            <input type="number" name="page" min="1" max="{{ total_pages }}" value="{{ page }}" style="width:80px;">
+                            <select name="per_page">
+                                {% for n in [5,10,20,50] %}
+                                    <option value="{{ n }}" {% if per_page==n %}selected{% endif %}>{{ n }}/hal</option>
+                                {% endfor %}
+                            </select>
+                            <button class="btn" type="submit">Go</button>
+                        </form>
+                    </div>
+                {% else %}
+                    <p style="color: #666; text-align: center; padding: 20px;">
+                        {% if search %}
+                            Tidak ada analisis yang cocok dengan pencarian "{{ search }}"
+                        {% else %}
+                            Belum ada riwayat analisis. Jalankan analisis pertama Anda!
+                        {% endif %}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2024 Sistem Analisis Potensi Market. All rights reserved.</p>
+    </footer>
+
+    <style>
+        .analysis-status-card {
+            border: 1px solid #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+        }
+        
+        .analysis-status-card h4 {
+            margin: 0 0 10px 0;
+            color: #800000;
+            font-size: 1rem;
+        }
+        
+        .status-indicator {
+            margin-top: 10px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            background: #e9ecef;
+            text-align: center;
+        }
+        
+        .status-indicator.ready {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status-indicator.incomplete {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status-indicator.processing {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .status-indicator.success {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        /* History Item Styles */
+        .history-item {
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .history-header h4 {
+            margin: 0;
+            color: #800000;
+            font-size: 1.2rem;
+        }
+        
+        .history-stats {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .stat-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .stat-badge.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .stat-badge.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .stat-badge.total {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+        
+        .history-info {
+            margin-bottom: 15px;
+        }
+        
+        .history-info p {
+            margin: 5px 0;
+            color: #666;
+        }
+        
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .status-badge.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-badge.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status-badge.partial {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .history-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        /* Search form styling */
+        .history-section form {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+        
+        /* Pagination styling */
+        .pagination {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        /* Flash message styling */
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .alert-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+
+    <script>
+        const analysisTypes = [
+            'potensi_wilayah',
+            'pendaftar_jk', 
+            'lulus_daftar_ulang',
+            'jalur_pendaftaran',
+            'mengundurkan_diri',
+            'kesesuaian_jurusan',
+            'pengaruh_rekomendasi',
+            'kelas_kuliah',
+            'pindah_prodi'
+        ];
+
+        function checkDataCompleteness(year) {
+            // Show status cards
+            document.getElementById('dataStatus').style.display = 'block';
+            
+            // Check each analysis type
+            analysisTypes.forEach((type, index) => {
+                const statusCard = document.getElementById(`status${index + 1}`);
+                const statusIndicator = statusCard.querySelector('.status-indicator');
+                const statusText = statusCard.querySelector('.status-text');
+                
+                // Check data completeness for this analysis type
+                fetch('/api/check_data_completeness', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        year: parseInt(year),
+                        analysis_type: type
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.complete) {
+                        statusIndicator.className = 'status-indicator ready';
+                        statusText.textContent = '✅ Data Lengkap - Siap Analisis';
+                    } else {
+                        statusIndicator.className = 'status-indicator incomplete';
+                        statusText.textContent = `❌ Data Tidak Lengkap: ${data.missing_columns.join(', ')}`;
+                    }
+                })
+                .catch(error => {
+                    statusIndicator.className = 'status-indicator incomplete';
+                    statusText.textContent = '❌ Error memeriksa data';
+                });
+            });
+        }
+
+        function runAnalysis() {
+            const form = document.getElementById('analysisForm');
+            const yearSelect = document.getElementById('analysisYear');
+            const nameInput = document.getElementById('analysisName');
+            
+            if (!nameInput.value.trim()) {
+                alert('Silakan isi nama analisis');
+                return;
+            }
+            
+            if (!yearSelect.value) {
+                alert('Silakan pilih tahun analisis');
+                return;
+            }
+            
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            
+            // Update all status indicators to processing
+            analysisTypes.forEach((type, index) => {
+                const statusCard = document.getElementById(`status${index + 1}`);
+                const statusIndicator = statusCard.querySelector('.status-indicator');
+                const statusText = statusCard.querySelector('.status-text');
+                
+                statusIndicator.className = 'status-indicator processing';
+                statusText.textContent = '🔄 Sedang menganalisis...';
+            });
+            
+            // Prepare data for API call - run all analyses
+            const requestData = {
+                year: parseInt(yearSelect.value),
+                analyses: analysisTypes,
+                nama_analisis: nameInput.value.trim()
+            };
+            
+            // Make API call
+            fetch('/api/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.success) {
+                    // Update status indicators based on results
+                    analysisTypes.forEach((type, index) => {
+                        const statusCard = document.getElementById(`status${index + 1}`);
+                        const statusIndicator = statusCard.querySelector('.status-indicator');
+                        const statusText = statusCard.querySelector('.status-text');
+                        
+                        if (data.results[type] && data.results[type].success) {
+                            statusIndicator.className = 'status-indicator success';
+                            statusText.textContent = '✅ Analisis Berhasil';
+                        } else {
+                            statusIndicator.className = 'status-indicator incomplete';
+                            statusText.textContent = `❌ Gagal: ${data.results[type]?.error || 'Unknown error'}`;
+                        }
+                    });
+                    
+                    // Open results in new tab
+                    const year = yearSelect.value;
+                    // Get the latest analysis ID from the response
+                    const analysisId = data.analysis_id || data.batch_id;
+                    const url = `/hasil_prediksi?analysis_id=${analysisId}`;
+                    window.open(url, '_blank');
+                    
+                    // Show success message
+                    alert('Analisis selesai! Hasil akan ditampilkan di halaman Pemetaan Wilayah.');
+                    
+                    // Reload page to update history
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+                console.error('Error:', error);
+                alert('Terjadi kesalahan saat menjalankan analisis. Silakan coba lagi.');
+            });
+        }
+        
+        function viewResults(analysisId) {
+            // Open results in new tab
+            const url = `/hasil_prediksi?analysis_id=${analysisId}`;
+            window.open(url, '_blank');
+        }
+        
+        function deleteAnalysis(analysisId, analysisName) {
+            if (confirm(`Apakah Anda yakin ingin menghapus analisis "${analysisName}"?\n\nTindakan ini tidak dapat dibatalkan dan akan menghapus semua hasil analisis terkait.`)) {
+                // Create a form to submit the delete request
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `/delete_analysis/${analysisId}`;
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+    
+        function showBatchDetailsModal(batchData) {
+            // Create modal content
+            let modalContent = `
+                <div class="modal" id="batchDetailsModal" style="display: block;">
+                    <div class="modal-content" style="max-width: 800px;">
+                        <span class="close" onclick="closeBatchModal()">&times;</span>
+                        <h2>${batchData.nama_analisis}</h2>
+                        <div class="batch-summary">
+                            <p><strong>Tahun:</strong> ${batchData.tahun_analisis}</p>
+                            <p><strong>Total Analisis:</strong> ${batchData.total_analisis}</p>
+                            <p><strong>Berhasil:</strong> <span style="color: green;">${batchData.berhasil}</span></p>
+                            <p><strong>Gagal:</strong> <span style="color: red;">${batchData.gagal}</span></p>
+                            <p><strong>Status:</strong> <span class="status-badge ${batchData.status.toLowerCase()}">${batchData.status}</span></p>
+                            <p><strong>Tanggal:</strong> ${new Date(batchData.created_at).toLocaleString('id-ID')}</p>
+                        </div>
+                        <h3>Detail Analisis:</h3>
+                        <div class="details-list">
+            `;
+            
+            batchData.details.forEach(detail => {
+                const statusColor = detail.status === 'SUCCESS' ? 'green' : 'red';
+                const statusIcon = detail.status === 'SUCCESS' ? '✅' : '❌';
+                
+                modalContent += `
+                    <div class="detail-item" style="border: 1px solid #e9ecef; padding: 15px; margin-bottom: 10px; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <h4 style="margin: 0; color: #800000;">${detail.nama_prediksi}</h4>
+                            <span style="color: ${statusColor}; font-weight: bold;">${statusIcon} ${detail.status}</span>
+                        </div>
+                        <p style="margin: 5px 0; color: #666;"><strong>Jenis:</strong> ${detail.jenis_analisis}</p>
+                        <p style="margin: 5px 0; color: #666;"><strong>Tanggal:</strong> ${new Date(detail.created_at).toLocaleString('id-ID')}</p>
+                     
+                    </div>
+                `;
+            });
+            
+            modalContent += `
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Add modal to page
+            document.body.insertAdjacentHTML('beforeend', modalContent);
+        }
+        
+        function closeBatchModal() {
+            const modal = document.getElementById('batchDetailsModal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        function viewDetailResults(detailId) {
+            // Open detail results in new tab
+                            const url = `/hasil_prediksi?detail_id=${detailId}`;
+            window.open(url, '_blank');
+        }
+        
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const sidebarEl = document.querySelector('.sidebar');
+        document.addEventListener('DOMContentLoaded', function() {
+            const saved = localStorage.getItem('sidebarOpen');
+            const isOpen = saved === null ? true : saved === 'true';
+            sidebarToggle.checked = isOpen;
+            if (isOpen) sidebarEl.classList.add('active'); else sidebarEl.classList.remove('active');
+        });
+        sidebarToggle.addEventListener('change', function() {
+            const open = !!this.checked;
+            localStorage.setItem('sidebarOpen', String(open));
+            if (open) sidebarEl.classList.add('active'); else sidebarEl.classList.remove('active');
+        });
+        
+        // Form validation and data completeness check
+        let isSubmitting = false;
+        document.getElementById('analysisForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (isSubmitting) return; // prevent double submit
+            isSubmitting = true;
+            const btn = this.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+            runAnalysis();
+            // re-enable after some time or when api resolves inside runAnalysis
+            setTimeout(() => { isSubmitting = false; if (btn){ btn.disabled = false; btn.textContent = 'Jalankan Semua Analisis'; } }, 5000);
+        });
+        
+        // Check data completeness when year is selected
+        document.getElementById('analysisYear').addEventListener('change', function() {
+            if (this.value) {
+                checkDataCompleteness(this.value);
+            } else {
+                document.getElementById('dataStatus').style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

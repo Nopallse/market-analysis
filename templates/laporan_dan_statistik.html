@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan & Statistik - Sistem Analisis Potensi Market</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <input type="checkbox" id="sidebar-toggle" checked>
+    
+    <nav class="sidebar">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('prediksi_potensi') }}">Prediksi Potensi</a>
+        <a href="{{ url_for('data_calon_mahasiswa') }}">Data Mahasiswa</a>
+        <a href="{{ url_for('laporan_dan_statistik') }}" class="active">Laporan & Statistik</a>
+        <a href="{{ url_for('logout') }}" class="logout">Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <header>
+                <label for="sidebar-toggle" class="hamburger">
+                    <svg viewBox="0 0 32 32">
+                        <path class="line line-top-bottom" d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"></path>
+                        <path class="line" d="M7 16 27 16"></path>
+                    </svg>
+                </label>
+                <h1>Laporan & Statistik</h1>
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>{{ total_students }}</h3>
+                    <p>Total Data Mahasiswa</p>
+                </div>
+                <div class="stat-card">
+                    <h3>{{ years_available|length }}</h3>
+                    <p>Tahun Data Tersedia</p>
+                </div>
+                <div class="stat-card">
+                    <h3>{{ jalur_labels|length }}</h3>
+                    <p>Variasi Jalur Pendaftaran</p>
+                </div>
+     
+            </div>
+
+            <div class="card">
+                <h3>Ringkasan Statistik Data</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                    <div>
+                        <h4 style="color: #5bb53c;">📊 Distribusi Jenis Kelamin</h4>
+                        <div id="genderChart" style="width: 100%; height: 280px;"></div>
+                    </div>
+                    <div>
+                        <h4 style="color: #5bb53c;">🎯 Jurusan Teratas</h4>
+                        <div id="jurusanChart" style="width: 100%; height: 280px;"></div>
+                    </div>
+                    <div>
+                        <h4 style="color: #5bb53c;">📍 Wilayah Teratas (Kab/Kota)</h4>
+                        <div id="wilayahChart" style="width: 100%; height: 280px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <h3>Tren Pendaftaran per Tahun</h3>
+                <div id="trendChart" style="width: 100%; height: 400px;"></div>
+            </div>
+
+            <div class="card">
+                <h3>Kelola Laporan PDF</h3>
+                <form action="{{ url_for('upload_report_pdf') }}" method="post" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+                    <input type="file" name="report" accept="application/pdf" required>
+                    <button class="btn" type="submit">Unggah PDF</button>
+                </form>
+                {% if reports %}
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nama File</th>
+                                <th>Ukuran</th>
+                                <th>Diunggah</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in reports %}
+                            <tr>
+                                <td>{{ r.original_filename }}</td>
+                                <td>{{ (r.file_size / 1024)|round(1) }} KB</td>
+                                <td>{{ r.uploaded_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                <td style="display:flex;gap:8px;">
+                                    <a class="btn btn-info" href="{{ url_for('view_report_pdf', report_id=r.id) }}" target="_blank">Lihat</a>
+                                    <a class="btn btn-success" href="{{ url_for('download_report_pdf', report_id=r.id) }}" download>Download</a>
+                                    <form action="{{ url_for('delete_report_pdf', report_id=r.id) }}" method="post" onsubmit="return confirm('Hapus laporan ini?');">
+                                        <button class="btn btn-danger" type="submit">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p style="color:#666;">Belum ada laporan PDF yang diunggah.</p>
+                {% endif %}
+            </div>
+
+            <div class="card">
+                <h3>Metodologi Analisis</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                    <div>
+                        <h4 style="color: #5bb53c;">🤖 Algoritma Random Forest</h4>
+                        <p>Menggunakan ensemble learning dengan multiple decision trees untuk meningkatkan akurasi prediksi dan mengurangi overfitting.</p>
+                    </div>
+                    <div>
+                        <h4 style="color: #5bb53c;">📊 Preprocessing Data</h4>
+                        <p>Melakukan cleaning, normalization, dan feature engineering untuk memastikan kualitas data yang optimal.</p>
+                    </div>
+                    <div>
+                        <h4 style="color: #5bb53c;">✅ Validasi Model</h4>
+                        <p>Menggunakan cross-validation dan metrics seperti accuracy, precision, recall untuk evaluasi performa model.</p>
+                    </div>
+                </div>
+            </div>
+
+          
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2024 Sistem Analisis Potensi Market. All rights reserved.</p>
+    </footer>
+
+    <script>
+        // Data dari server (Flask)
+        const yearsLabels = {{ years_labels|tojson }};
+        const yearsValues = {{ years_values|tojson }};
+        const jalurLabels = {{ jalur_labels|tojson }};
+        const jalurValues = {{ jalur_values|tojson }};
+        const genderLabels = {{ gender_labels|tojson }};
+        const genderValues = {{ gender_values|tojson }};
+        const jurusanLabels = {{ jurusan_labels|tojson }};
+        const jurusanValues = {{ jurusan_values|tojson }};
+        const wilayahLabels = {{ wilayah_labels|tojson }};
+        const wilayahValues = {{ wilayah_values|tojson }};
+
+        // Trend per tahun
+        Plotly.newPlot('trendChart', [{
+            x: yearsLabels,
+            y: yearsValues,
+            type: 'scatter',
+            mode: 'lines+markers',
+            line: { color: '#5bb53c', width: 3 },
+            marker: { size: 8, color: '#5bb53c' }
+        }], { title: 'Tren Pendaftaran Mahasiswa Baru', xaxis: {title: 'Tahun'}, yaxis: {title: 'Jumlah Pendaftar'} });
+
+ 
+        // Gender pie
+        Plotly.newPlot('genderChart', [{
+            labels: genderLabels,
+            values: genderValues,
+            type: 'pie',
+            marker: { colors: ['#5bb53c', '#28a745', '#6c757d'] }
+        }], { title: 'Distribusi Jenis Kelamin' });
+
+        // Jurusan bar
+        Plotly.newPlot('jurusanChart', [{
+            x: jurusanLabels,
+            y: jurusanValues,
+            type: 'bar',
+            marker: { color: '#5bb53c', opacity: 0.85 }
+        }], { title: 'Top 10 Jurusan Pilihan 1', xaxis: {title: 'Jurusan'}, yaxis: {title: 'Jumlah'} });
+
+        // Wilayah bar
+        Plotly.newPlot('wilayahChart', [{
+            x: wilayahLabels,
+            y: wilayahValues,
+            type: 'bar',
+            marker: { color: '#5bb53c', opacity: 0.85 }
+        }], { title: 'Top 10 Wilayah Asal (Kab/Kota)', xaxis: {title: 'Wilayah'}, yaxis: {title: 'Jumlah'} });
+
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const sidebarEl = document.querySelector('.sidebar');
+        document.addEventListener('DOMContentLoaded', function() {
+            const saved = localStorage.getItem('sidebarOpen');
+            const isOpen = saved === null ? true : saved === 'true';
+            sidebarToggle.checked = isOpen;
+            if (isOpen) sidebarEl.classList.add('active'); else sidebarEl.classList.remove('active');
+        });
+        sidebarToggle.addEventListener('change', function() {
+            const open = !!this.checked;
+            localStorage.setItem('sidebarOpen', String(open));
+            if (open) sidebarEl.classList.add('active'); else sidebarEl.classList.remove('active');
+        });
+    </script>
+</body>
+</html>
